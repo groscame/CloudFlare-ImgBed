@@ -32,11 +32,15 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          # GITHUB_TOKEN 是 GitHub App token，不能更新 .github/workflows 下的文件
+          # (refusing to allow a GitHub App to create or update workflow ... without workflows permission)
+          # 用带 workflow scope 的 PAT secret 推送才能同步上游的 workflow 改动。
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
 
       - name: Check breaking update policy
         id: breaking_guard
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
           UPSTREAM_REPO: MarSeventh/CloudFlare-ImgBed
           UPSTREAM_BRANCH: main
           ALLOW_BREAKING_UPDATE: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_breaking_update == true }}
@@ -72,14 +76,14 @@ jobs:
       - name: Complete breaking update notices
         if: steps.sync.outcome == 'success'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
         run: bash .github/breaking-updates/scripts/breaking-update-guard.sh complete
 
       # GITHUB_TOKEN 推送不会触发 push 工作流。只在 main 实际更新后部署已配置的平台。
       - name: Trigger configured deployments
         if: steps.sync.outputs.updated == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
           DEPLOY_WORKER: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
           DEPLOY_EDGEONE: ${{ secrets.EDGEONE_API_TOKEN != '' }}
         shell: bash
